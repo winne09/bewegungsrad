@@ -52,13 +52,13 @@
   #offline { font-size:13px; color:var(--mut); text-align:center; margin-top:6px; } #offline.ok { color:#86efac; }
 
   /* Rad */
-  .wheelbox { position:relative; width:100%; max-width:min(92vw, calc(100vh - 150px)); min-width:260px; margin:0 auto; aspect-ratio:1; }
+  .wheelbox { container-type:inline-size; position:relative; width:100%; max-width:min(92vw, calc(100vh - 150px)); min-width:260px; margin:0 auto; aspect-ratio:1; }
   #wheel { width:100%; height:100%; display:block; border-radius:50%; will-change:transform; cursor:pointer; }
   .pointer { position:absolute; left:50%; top:-6px; transform:translateX(-50%); width:0; height:0;
     border-left:22px solid transparent; border-right:22px solid transparent; border-top:40px solid var(--fg);
     filter:drop-shadow(0 3px 4px #000); z-index:2; pointer-events:none; }
   #hub { position:absolute; left:50%; top:50%; width:26%; height:26%; transform:translate(-50%,-50%); border-radius:50%;
-    background:var(--acc); color:#111; border:6px solid #000; font-weight:900; font-size:clamp(16px,3.4vmin,30px); padding:0;
+    background:var(--acc); color:#111; border:6px solid #000; font-weight:900; font-size:clamp(11px,3.4vmin,30px); font-size:clamp(11px,4.4cqw,30px); padding:0;
     box-shadow:0 4px 18px #000a; min-height:0; }
   #hub:active { background:#ffc552; }
   #hub:disabled { opacity:1; background:#3f3f46; color:var(--fg); }
@@ -214,7 +214,7 @@
 
   // ---------- Ton (wird im Gerät erzeugt, keine Dateien) ----------
   let ac = null;
-  function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (ac && ac.state === 'suspended') ac.resume(); return ac; }
+  function audio() { if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (ac && ac.state !== 'running') ac.resume(); return ac; }
   function tone(freq, dur, vol, type) {
     if (!S.sound) return; const a = audio(); if (!a) return;
     const o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
@@ -274,7 +274,7 @@
       (all ? 'Alle Übungen geschafft! Tippe auf „Rad wieder voll“.' : 'Keine Übung ausgewählt.');
     $('hub').disabled = !pool.length;
   }
-  function refresh() { makePool(); draw(); updateCount(); }
+  function refresh() { if (spinning) return; /* Rad dreht: Änderung gilt nach dem Ergebnis */ makePool(); draw(); updateCount(); }
 
   function spin() {
     if (spinning || !pool.length) return; audio();
@@ -295,8 +295,7 @@
     requestAnimationFrame(step);
   }
   function done(e) {
-    spinning = false; $('hub').textContent = 'DREHEN';
-    setTimeout(() => showResult(e), 350);
+    setTimeout(() => { spinning = false; $('hub').textContent = 'DREHEN'; showResult(e); }, 350);
   }
 
   // ---------- Ergebnis + Countdown ----------
@@ -341,9 +340,12 @@
   // Bildschirm bleibt während des Countdowns an
   let lock = null;
   async function wake(on) {
-    try { if (on && 'wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null); }
+    try { if (on && 'wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => lock = null);
+        if (!timer && lock) { lock.release(); lock = null; } }
       if (!on && lock) { lock.release(); lock = null; } } catch (e) {}
   }
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && timer) wake(true); });
 
   // ---------- Einstellungen ----------
   function renderCtl() {
@@ -415,7 +417,7 @@
   document.addEventListener('keydown', e => {
     if ($('dlg').classList.contains('open') || e.target.tagName === 'INPUT') return;
     const open = $('res').classList.contains('open');
-    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!open) spin(); else if (left > 0) go(); else { closeRes(); setTimeout(spin, 250); } }
+    if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (e.repeat) return; if (!open) spin(); else if (left > 0) go(); else { closeRes(); setTimeout(spin, 250); } }
     if (e.key === 'Escape' && open) closeRes();
   });
   let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(draw, 120); });
