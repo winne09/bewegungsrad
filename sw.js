@@ -2,7 +2,7 @@
 // Legt nur die App-Dateien auf dem Gerät ab. Eigene Übungen liegen im
 // Browser-Speicher des Geräts und werden nie übertragen.
 // Bei jeder Änderung an der App: CACHE-Version erhöhen.
-const CACHE = 'rad-v1.1';
+const CACHE = 'rad-v1.2';
 const FILES = [
   './',
   './index.html',
